@@ -1,0 +1,62 @@
+# Temps de DIEU Savant
+
+Assistant de savoir islamique sunnite, en français, conçu par le **Dr TOH Jean Georges Glacia** avec **VOIE TV**.
+En service sur **[tempsdedieu.org](https://tempsdedieu.org)** · modèle sur **[Hugging Face](https://huggingface.co/Voietv/Temps-de-DIEU-Savant-9B)**.
+
+## Principe : l'authenticité des sources
+
+Aucun verset, hadith, degré ou référence n'est affiché sans avoir été vérifié mot pour mot dans la base de textes. **C'est l'application, pas le modèle, qui écrit les références.**
+
+Le parcours d'une question :
+
+1. **Accueil** : salutations, « qui es-tu ? », « hadith n° X de… » → réponse directe, sans modèle (`app/conversation.py`).
+2. **Recherche** hybride : sens (encodeur multilingue) + mots exacts (BM25), question traduite en arabe pour les livres anciens (`scripts/rag.py`, `scripts/savant.py`).
+3. **Tri** par un reclasseur : seuls les textes pertinents restent.
+4. **Rédaction** par le modèle à partir des sources numérotées [n].
+5. **Contrôle** de chaque citation « … » [n] contre le texte source (`scripts/savant.py`, `scripts/citations.py`) :
+   - citation presque exacte → remplacée par le texte exact ;
+   - citation introuvable → guillemets retirés et signalement ;
+   - renvoi [n] inexistant → retiré ;
+   - source mal nommée par le modèle (verset, n° de hadith, auteur) → étiquette retirée ;
+   - question de licite / illicite → aucun verdict du modèle, textes et renvoi vers un savant.
+6. **Références** écrites par l'application, avec le degré de chaque hadith ; chaque réponse est journalisée.
+
+## Contenu du dépôt
+
+| Dossier | Contenu |
+|---|---|
+| `app/` | Serveur (FastAPI), page web installable, réponses de conversation |
+| `scripts/` | Construction du corpus et des index, recherche, contrôles, audit, distillation, DPO, évaluations |
+| `config/` | Configurations d'entraînement, script DPO, Modelfile Ollama |
+
+**Le corpus n'est pas inclus** : plusieurs traductions appartiennent à leurs éditeurs. Les scripts `scripts/build_*.py` indiquent comment le reconstruire à partir des sources d'origine.
+
+## Installation (résumé)
+
+```bash
+pip install fastapi uvicorn requests sentence-transformers rank-bm25 numpy
+# Modèles à définir (identifiants ou chemins) :
+export TDD_ENCODEUR=...        # encodeur de phrases multilingue (FR/AR)
+export TDD_RECLASSEUR=...      # reclasseur question/passage
+export TDD_MODELE_SAVANT=temps-de-dieu-savant
+ollama create temps-de-dieu-savant -f config/Modelfile   # avec le fichier GGUF de Hugging Face
+python scripts/build_corpus.py && python scripts/build_index.py
+cd app && python server.py     # http://127.0.0.1:8200
+```
+
+## Vérifier la rigueur
+
+```bash
+python scripts/test_savant.py      # mode savant : chaque citation affichée vérifiée dans sa source
+python scripts/audit.py            # mode « citations seulement » : audit indépendant A1–A7
+```
+
+Résultats du 1er décembre 2026 : 17/17 réponses sans citation inexacte au test du site ; 80,8 % des citations exactes **avant** contrôle chez le modèle seul. Détails sur la page Hugging Face.
+
+## Limites
+
+Les citations sont vérifiées, pas les phrases d'explication du modèle. Pas de fatwa personnelle. Préversion (v1).
+
+## Licence
+
+Apache 2.0. Conception : Dr TOH Jean Georges Glacia, avec VOIE TV.

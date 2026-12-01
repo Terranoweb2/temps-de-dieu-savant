@@ -1,0 +1,33 @@
+# Étape 2 : distillation du savant 35B (réflexion + réponse corrigée) dans le modèle élève de 9 milliards de paramètres, QLoRA 4 bits.
+# Usage : cd ~/TempsDeDieu && ~/Soup/.venv/bin/soup train --config soup-distill.yaml -y
+base: MODELE_DE_BASE   # identifiant ou chemin du modèle de base (voir NOTICE du dépôt Hugging Face)
+task: sft
+backend: transformers
+
+data:
+  train: data/distill/train_soup.jsonl
+  format: chatml
+  val_split: 0.03
+  max_length: 10240
+  train_on_responses_only: true
+
+training:
+  epochs: 2
+  lr: 1e-4
+  batch_size: 1
+  gradient_accumulation_steps: 16
+  gradient_checkpointing: true
+  quantization: 4bit
+  use_liger: true
+  scheduler: cosine
+  warmup_ratio: 0.05
+  weight_decay: 0.0
+  logging_steps: 5
+  save_steps: 25
+  lora:
+    r: 32
+    alpha: 64
+    dropout: 0.05
+    target_modules: auto
+
+output: ./output/savant-9b-lora/

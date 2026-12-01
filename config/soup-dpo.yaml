@@ -1,0 +1,33 @@
+# Étape 3 : DPO sur l'élève SFT fusionné — préférer la citation exacte (réponse vérifiée du professeur)
+# à la citation reformulée ou au renvoi inexistant (réponse fautive de l'élève). QLoRA 4 bits.
+# Usage : cd ~/TempsDeDieu && ~/Soup/.venv/bin/soup train --config soup-dpo.yaml -y
+base: ./output/savant-9b-sft-fusionne
+task: dpo
+backend: transformers
+
+data:
+  train: data/dpo/paires_4096.jsonl
+  format: dpo
+  val_split: 0.05
+  max_length: 8192
+
+training:
+  epochs: 3
+  lr: 5e-5
+  batch_size: 1
+  gradient_accumulation_steps: 8
+  gradient_checkpointing: true
+  quantization: 4bit
+  dpo_beta: 0.1
+  scheduler: cosine
+  warmup_ratio: 0.1
+  weight_decay: 0.0
+  logging_steps: 2
+  save_steps: 10
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules: auto
+
+output: ./output/savant-9b-dpo-lora/

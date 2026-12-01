@@ -3,15 +3,19 @@ package org.tempsdedieu.savant;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -52,10 +56,24 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private PermissionRequest demandeEnAttente;
+    private final Handler minuterie = new Handler(Looper.getMainLooper());
+    /** Le cookie de session doit survivre même si Android ferme l'application sans prévenir. */
+    private final Runnable enregistrement = new Runnable() {
+        @Override public void run() {
+            CookieManager.getInstance().flush();
+            minuterie.postDelayed(this, 15000);
+        }
+    };
+
+    /** Appelé par la page juste après une connexion ou une déconnexion. */
+    public static class Pont {
+        @JavascriptInterface public void enregistrer() { CookieManager.getInstance().flush(); }
+    }
 
     @Override
     protected void onCreate(Bundle etat) {
         super.onCreate(etat);
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         setContentView(web);
         couleursSysteme();
@@ -66,11 +84,12 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);   // la voix de Temps de DIEU démarre sans toucher l'écran
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " TempsDeDieuApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " TempsDeDieuApp/1.0.1");
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);                    // session du compte
         cookies.setAcceptThirdPartyCookies(web, false);
+        web.addJavascriptInterface(new Pont(), "TempsDeDieuApp");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -179,8 +198,22 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        minuterie.removeCallbacks(enregistrement);
+        minuterie.postDelayed(enregistrement, 15000);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        minuterie.removeCallbacks(enregistrement);
+        CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
         CookieManager.getInstance().flush();
     }
 }

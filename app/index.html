@@ -484,8 +484,11 @@ async function majCompte(){
     $("#alerteQuota").hidden=r>2;
     $("#alerteTexte").textContent=r?`Plus que ${r} question${r>1?"s":""} gratuite${r>1?"s":""}`:"Tes questions gratuites sont utilisées";
   }
+  if(!conv())afficher();   // l'accueil reflète l'état du compte (offre gratuite masquée une fois connecté)
 }
-async function deconnexion(){await fetch("/api/compte/deconnexion",{method:"POST"}).catch(()=>{});await majCompte();toast("Tu es déconnecté")}
+// application Android : enregistre tout de suite le cookie de session sur le téléphone
+const enregistrerSession=()=>{try{window.TempsDeDieuApp?.enregistrer()}catch{}};
+async function deconnexion(){await fetch("/api/compte/deconnexion",{method:"POST"}).catch(()=>{});enregistrerSession();await majCompte();toast("Tu es déconnecté")}
 let modeFen="inscription";
 function ouvrirCompte(mode="inscription",motif=""){
   modeFen=mode;const ins=mode==="inscription";
@@ -511,7 +514,7 @@ $("#formCompte").addEventListener("submit",async e=>{
       body:JSON.stringify({nom:f.nom.value,email:f.email.value,mot_de_passe:f.mot_de_passe.value})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.detail||"Une erreur est survenue");
-    $("#fenCompte").close();f.reset();await majCompte();
+    $("#fenCompte").close();f.reset();enregistrerSession();await majCompte();
     toast(ins?`Bienvenue ${compte.nom}, ton compte est créé`:`Bon retour ${compte.nom}`);
   }catch(err){$("#erreurFen").textContent=err.message}
   $("#validerFen").disabled=false;
@@ -920,7 +923,7 @@ $("#pauseVocal").onclick=()=>{
 };
 $("#cercle").onclick=()=>{if($("#cercle").dataset.etat==="parole"){vocal.ctrl?.abort();lecteur.stop()}};
 
-listeConvs();afficher();majCompte().then(()=>{if(!conv())afficher()});
+listeConvs();afficher();majCompte().then(enregistrerSession);
 </script>
 </body>
 </html>

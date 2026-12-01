@@ -23,11 +23,26 @@ Le parcours d'une question :
    - question de licite / illicite → aucun verdict du modèle, textes et renvoi vers un savant.
 6. **Références** écrites par l'application, avec le degré de chaque hadith ; chaque réponse est journalisée.
 
+## Conversation vocale en temps réel
+
+Le mode vocal (`/api/vocal`) est pensé comme un échange entre deux personnes :
+
+- réponses courtes et parlées, sans liste ni référence lue à voix haute, avec une question de relance ;
+- la réponse est diffusée **phrase par phrase** : chaque phrase passe le contrôle des citations, puis part aussitôt vers la synthèse vocale ;
+- fin de parole détectée après un court silence, courte réaction orale si la réponse tarde, et **interruption possible à la voix** ;
+- environ 3,5 s entre la fin de la question et la première parole (RTX 5080).
+
+## Comptes
+
+`app/comptes.py` : 5 questions gratuites sans compte, puis un compte gratuit (prénom, e-mail, mot de passe).
+Mots de passe chiffrés (scrypt, sel par compte), session dans un cookie HttpOnly et Secure, tentatives de connexion limitées.
+Les outils lancés sur la machine (audit, tests) ne sont pas soumis au quota.
+
 ## Contenu du dépôt
 
 | Dossier | Contenu |
 |---|---|
-| `app/` | Serveur (FastAPI), page web installable, réponses de conversation |
+| `app/` | Serveur (FastAPI), page web installable, comptes, conversation vocale |
 | `scripts/` | Construction du corpus et des index, recherche, contrôles, audit, distillation, DPO, évaluations |
 | `config/` | Configurations d'entraînement, script DPO, Modelfile Ollama |
 

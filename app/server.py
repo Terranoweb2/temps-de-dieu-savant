@@ -15,11 +15,12 @@ from pathlib import Path
 import requests
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import citations  # noqa: E402
+import comptes  # noqa: E402
 import conversation  # noqa: E402
 import rag  # noqa: E402
 import savant  # noqa: E402
@@ -173,8 +174,94 @@ def vue_source(i, d):
     }
 
 
+# ---------- Comptes : 5 questions sans compte, puis inscription ----------
+
+def ip_de(request):
+    return (request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else ""))
+
+
+def est_local(request):
+    """Outils lancés sur la machine (audit, tests) : sans quota. Les visiteurs passent par Cloudflare (en-tête CF)."""
+    return (request.client and request.client.host in ("127.0.0.1", "::1")
+            and not request.headers.get("cf-connecting-ip") and not request.headers.get("x-forwarded-for"))
+
+
+def identite(request):
+    return comptes.compte_de(request.cookies.get(comptes.COOKIE_SESSION)), request.cookies.get(comptes.COOKIE_ANONYME)
+
+
+def refus_quota(request):
+    """None si la question est permise (et comptée) ; sinon le motif ('compte_requis' ou 'plafond')."""
+    if est_local(request):
+        return None
+    compte, visiteur = identite(request)
+    return comptes.autoriser(compte, visiteur, ip_de(request))
+
+
+MESSAGES_QUOTA = {
+    "compte_requis": "Tu as utilisé tes 5 questions gratuites. Crée ton compte gratuit pour continuer à poser tes questions "
+                     "à Temps de DIEU Savant, à l'écrit comme à voix haute.",
+    "plafond": "Tu as atteint le nombre maximal de questions pour aujourd'hui. Reviens demain, in shâ' Allâh.",
+}
+
+
+def _cookie(rep, nom, valeur, jours):
+    rep.set_cookie(nom, valeur, max_age=jours * 86400, httponly=True, secure=True, samesite="lax", path="/")
+
+
+@app.get("/api/compte")
+def compte_etat(request: Request):
+    compte, visiteur = identite(request)
+    nouveau = None
+    if not visiteur:
+        import secrets
+        visiteur = nouveau = secrets.token_urlsafe(18)
+    rep = JSONResponse(comptes.etat(compte, visiteur, ip_de(request)))
+    if nouveau:
+        _cookie(rep, comptes.COOKIE_ANONYME, nouveau, 400)
+    return rep
+
+
+class Inscription(BaseModel):
+    nom: str = ""
+    email: str
+    mot_de_passe: str
+
+
+@app.post("/api/compte/inscription")
+def compte_inscription(i: Inscription, request: Request):
+    try:
+        cid = comptes.inscrire(i.nom, i.email, i.mot_de_passe)
+    except comptes.ErreurCompte as e:
+        raise HTTPException(400, str(e))
+    rep = JSONResponse(comptes.etat(comptes.compte_de(jeton := comptes.ouvrir_session(cid)), None, ip_de(request)))
+    _cookie(rep, comptes.COOKIE_SESSION, jeton, 90)
+    return rep
+
+
+@app.post("/api/compte/connexion")
+def compte_connexion(i: Inscription, request: Request):
+    try:
+        cid = comptes.verifier(i.email, i.mot_de_passe, ip_de(request))
+    except comptes.ErreurCompte as e:
+        raise HTTPException(400, str(e))
+    jeton = comptes.ouvrir_session(cid)
+    rep = JSONResponse(comptes.etat(comptes.compte_de(jeton), None, ip_de(request)))
+    _cookie(rep, comptes.COOKIE_SESSION, jeton, 90)
+    return rep
+
+
+@app.post("/api/compte/deconnexion")
+def compte_deconnexion(request: Request):
+    comptes.fermer_session(request.cookies.get(comptes.COOKIE_SESSION))
+    rep = JSONResponse({"ok": True})
+    rep.delete_cookie(comptes.COOKIE_SESSION, path="/")
+    return rep
+
+
 @app.post("/api/question")
-def question(q: Question):
+def question(q: Question, request: Request):
     # conversation (salut, merci, ça va, qui es-tu…) : réponse naturelle de l'application, sans recherche ni modèle
     rep, reste = conversation.repondre(q.question, deja_parle=bool(q.historique))
     if rep:
@@ -183,6 +270,12 @@ def question(q: Question):
             yield json.dumps({"texte": rep}) + "\n"
             auditer(q.question, [], "", rep, ["conversation (réponse sans recherche ni modèle)"])
         return StreamingResponse(bavarder(), media_type="application/x-ndjson")
+    refus = refus_quota(request)
+    if refus:
+        def refuser():
+            yield json.dumps({"sources": []}) + "\n"
+            yield json.dumps({"quota": refus, "texte": MESSAGES_QUOTA[refus]}) + "\n"
+        return StreamingResponse(refuser(), media_type="application/x-ndjson")
     prefixe = ""
     if reste:  # « Salam, que dit… » : on rend le salut, puis on traite la vraie question
         prefixe, q.question = reste
@@ -337,6 +430,128 @@ def repondre_savant(q, ps, avec_salut, recherche=None):
         yield json.dumps({"erreur": f"Le modèle ne répond pas ({e.__class__.__name__}). Ollama est-il lancé ?"}) + "\n"
 
 
+# ---------- Conversation vocale : réponses courtes, parlées, diffusées phrase par phrase ----------
+
+VOCAL_SYSTEME = (
+    "Tu es « Temps de DIEU Savant », conçu par le Dr TOH Jean Georges Glacia avec VOIE TV, un savant sunnite bienveillant. "
+    "Tu es en CONVERSATION VOCALE : tout ce que tu écris est lu à voix haute, comme dans un échange entre deux personnes.\n"
+    "- Parle naturellement, avec des phrases courtes et simples, en tutoyant, avec chaleur. Ta première phrase est courte "
+    "et répond directement.\n"
+    "- Réponds en 3 à 6 phrases (moins de 110 mots), sauf si on te demande de développer.\n"
+    "- Jamais de listes, de titres, de markdown, d'émojis, de parenthèses de références ni de numéros de pages.\n"
+    "- Appuie-toi sur les SOURCES. Si tu cites un texte, cite UNE courte phrase mot pour mot entre « » suivie de son "
+    "numéro [n], et dis d'où elle vient en mots simples (« Dans le Sahih d'al-Boukhari, le Prophète dit : … »). "
+    "Signale si un hadith est faible.\n"
+    "- Si les sources ne répondent pas, dis-le simplement, sans inventer.\n"
+    "- Pas de fatwa personnelle : sur le licite et l'illicite, présente les textes et conseille un savant qualifié.\n"
+    "- Termine souvent par une courte question pour poursuivre l'échange (« Tu veux que je te raconte la suite ? »).")
+FIN_PHRASE = re.compile(r"(?<=[.!?…])[»\"']?\s+(?=[A-ZÀ-ÖØ-Þ«\"'(\-])")
+
+
+def _phrase_controlee(phrase, ps, cites, journal):
+    """Contrôle des citations d'une phrase (mêmes règles que le mode savant), sans la liste finale des sources."""
+    t, j = savant.controler(phrase, ps)
+    journal += j
+    t = t.split("\n\nSources citées")[0].replace("\n\nEt Allah sait mieux.", "").strip()
+    cites.update(int(n) for n in re.findall(r"\[(\d+)\]", t))
+    return t
+
+
+class Vocal(BaseModel):
+    question: str
+    historique: list = []
+
+
+@app.post("/api/vocal")
+def vocal(q: Vocal, request: Request):
+    import time
+    t0 = time.time()
+    rep, reste = conversation.repondre(q.question, deja_parle=bool(q.historique))
+    if rep:
+        def bavarder():
+            yield json.dumps({"phrase": rep}) + "\n"
+            yield json.dumps({"fin": True, "sources": []}) + "\n"
+            auditer(q.question, [], "", rep, ["vocal : conversation (sans modèle)"])
+        return StreamingResponse(bavarder(), media_type="application/x-ndjson")
+    refus = refus_quota(request)
+    if refus:
+        def refuser():
+            yield json.dumps({"quota": refus, "phrase": MESSAGES_QUOTA[refus]}) + "\n"
+            yield json.dumps({"fin": True, "sources": []}) + "\n"
+        return StreamingResponse(refuser(), media_type="application/x-ndjson")
+    prefixe = reste[0] if reste else ""
+    question_txt = reste[1] if reste else q.question
+    recherche = question_txt
+    if q.historique and len(question_txt.split()) < 7:  # « et après ? » : on cherche avec la question précédente
+        prec = [h.get("content", "") for h in q.historique if h.get("role") == "user"]
+        if prec:
+            recherche = f"{prec[-1][:300]} {question_txt}"
+
+    def flux():
+        if prefixe:
+            yield json.dumps({"phrase": prefixe}) + "\n"
+        ps = passages_pour(recherche, k=6)
+        t_base = round(time.time() - t0, 1)
+        try:
+            ps, _ = sources_histoire(recherche, ps)
+        except Exception:  # noqa: BLE001
+            pass
+        ps = ps[:10]
+        t_rech = f"{t_base}+{round(time.time() - t0 - t_base, 1)}"
+        msgs = [{"role": "system", "content": VOCAL_SYSTEME}]
+        for h in q.historique[-6:]:
+            if h.get("role") in ("user", "assistant") and isinstance(h.get("content"), str):
+                msgs.append({"role": h["role"], "content": h["content"][:1500]})
+        msgs.append({"role": "user", "content": f"{savant.contexte(ps, rag)}\n\nQUESTION (à l'oral) : {question_txt}"})
+        cites, journal, dites, tampon, brut = set(), [], [], "", []
+        premiere = None
+        try:
+            with requests.post(f"{OLLAMA}/api/chat", json={
+                "model": MODELE_SAVANT, "messages": msgs, "stream": True, "think": False, "keep_alive": "30m",
+                "options": {"temperature": 0.4, "seed": 1447, "num_ctx": 24576, "num_predict": 500},
+            }, stream=True, timeout=300) as r:
+                r.raise_for_status()
+                for ligne in r.iter_lines():
+                    if not ligne:
+                        continue
+                    morceau = json.loads(ligne).get("message", {}).get("content", "")
+                    brut.append(morceau)
+                    tampon += morceau
+                    tampon = re.sub(r"<think>.*?</think>", "", tampon, flags=re.S)
+                    while True:  # une phrase complète, hors d'une citation ouverte, part tout de suite vers la voix
+                        coupe = None
+                        for m in FIN_PHRASE.finditer(tampon):
+                            avant = tampon[:m.start()]
+                            if avant.count("«") <= avant.count("»") and len(avant.strip()) >= 12:
+                                coupe = m
+                                break
+                        if not coupe:
+                            break
+                        ph = _phrase_controlee(tampon[:coupe.start()].strip(), ps, cites, journal)
+                        tampon = tampon[coupe.end():]
+                        if ph:
+                            premiere = premiere or round(time.time() - t0, 1)
+                            dites.append(ph)
+                            yield json.dumps({"phrase": ph}) + "\n"
+            if tampon.strip():
+                ph = _phrase_controlee(tampon.strip(), ps, cites, journal)
+                if ph:
+                    premiere = premiere or round(time.time() - t0, 1)
+                    dites.append(ph)
+                    yield json.dumps({"phrase": ph}) + "\n"
+        except Exception as e:  # noqa: BLE001
+            yield json.dumps({"erreur": f"Le modèle ne répond pas ({e.__class__.__name__})."}) + "\n"
+        if not dites:
+            ph = "Je n'ai pas trouvé de réponse claire dans mes sources. Tu peux reformuler ta question ?"
+            dites.append(ph)
+            yield json.dumps({"phrase": ph}) + "\n"
+        yield json.dumps({"fin": True, "sources": [vue_source(k, ps[k - 1]) for k in sorted(cites) if 1 <= k <= len(ps)]}) + "\n"
+        auditer(q.question, ps, "".join(brut), " ".join(dites),
+                ["mode vocal", f"recherche {t_rech} s", f"première phrase {premiere} s", f"total {round(time.time() - t0, 1)} s"] + journal)
+
+    return StreamingResponse(flux(), media_type="application/x-ndjson")
+
+
 # ---------- Voix : transcription et lecture à voix haute, tout en local ----------
 
 def catalogue():
@@ -359,7 +574,7 @@ def voix():
 
 
 @app.post("/api/transcrire")
-async def transcrire(request: Request):
+async def transcrire(request: Request, rapide: int = 0):
     brut = await request.body()
     if not brut or len(brut) > 25_000_000:
         raise HTTPException(400, "Enregistrement vide ou trop long.")
@@ -371,7 +586,7 @@ async def transcrire(request: Request):
         if r.returncode:
             raise HTTPException(400, "Format audio illisible.")
         try:
-            rep = requests.post(f"{VOIX_URL}/transcrire", json={"chemin": str(wav), "langue": "fr"}, timeout=180)
+            rep = requests.post(f"{VOIX_URL}/transcrire", json={"chemin": str(wav), "langue": "fr", **({"beam": 1} if rapide else {})}, timeout=180)
             rep.raise_for_status()
         except Exception as e:  # noqa: BLE001
             raise HTTPException(503, f"Service de transcription indisponible ({e.__class__.__name__}).")

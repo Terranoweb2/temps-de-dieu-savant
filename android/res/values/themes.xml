@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fond">#F7F4EE</color>
+    <color name="fond_icone">#F7F4EE</color>
+    <style name="Theme.TempsDeDieu" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@color/fond</item>
+        <item name="android:navigationBarColor">@color/fond</item>
+        <item name="android:colorAccent">#A9431C</item>
+    </style>
+</resources>

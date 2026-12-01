@@ -32,6 +32,20 @@ Le mode vocal (`/api/vocal`) est pensé comme un échange entre deux personnes :
 - fin de parole détectée après un court silence, courte réaction orale si la réponse tarde, et **interruption possible à la voix** ;
 - environ 3,5 s entre la fin de la question et la première parole (RTX 5080).
 
+## Application Android
+
+**Télécharger l'APK : [tempsdedieu.org/temps-de-dieu.apk](https://tempsdedieu.org/temps-de-dieu.apk)** ou dans les [versions GitHub](https://github.com/Terranoweb2/temps-de-dieu-savant/releases) (Android 7 et plus récent).
+
+Le dossier `android/` contient une application native légère qui ouvre tempsdedieu.org en plein écran :
+micro autorisé pour la conversation vocale, session du compte conservée, bouton retour qui ferme d'abord les panneaux ouverts,
+liens vers les sources externes ouverts dans le navigateur, écran « Pas de connexion » hors ligne.
+
+Construction sans Gradle (outils du SDK Android : aapt2, d8, apksigner) :
+
+```bash
+cd android && ./construire.sh 1 1.0.0   # demande une clé de signature dans $TDD_CLE_ANDROID
+```
+
 ## Comptes
 
 `app/comptes.py` : 5 questions gratuites sans compte, puis un compte gratuit (prénom, e-mail, mot de passe).
@@ -45,6 +59,7 @@ Les outils lancés sur la machine (audit, tests) ne sont pas soumis au quota.
 | `app/` | Serveur (FastAPI), page web installable, comptes, conversation vocale |
 | `scripts/` | Construction du corpus et des index, recherche, contrôles, audit, distillation, DPO, évaluations |
 | `config/` | Configurations d'entraînement, script DPO, Modelfile Ollama |
+| `android/` | Application Android (WebView native, Java, sans dépendance) |
 
 **Le corpus n'est pas inclus** : plusieurs traductions appartiennent à leurs éditeurs. Les scripts `scripts/build_*.py` indiquent comment le reconstruire à partir des sources d'origine.
 

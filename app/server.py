@@ -650,14 +650,18 @@ def index():
 
 FICHIERS = {"manifest.webmanifest": "application/manifest+json", "icone.svg": "image/svg+xml",
             "icone-180.png": "image/png", "icone-192.png": "image/png", "icone-512.png": "image/png",
-            "icone-48.png": "image/png", "logo-240.webp": "image/webp", "logo-officiel.png": "image/png"}
+            "icone-48.png": "image/png", "logo-240.webp": "image/webp", "logo-officiel.png": "image/png",
+            "temps-de-dieu.apk": "application/vnd.android.package-archive",
+            "temps-de-dieu-1.0.1.apk": "application/vnd.android.package-archive"}
 
 
 @app.get("/{nom}")
 def fichier(nom: str):
     if nom not in FICHIERS:
         raise HTTPException(404)
-    return FileResponse(ICI / nom, media_type=FICHIERS[nom], headers={"Cache-Control": "public, max-age=86400"})
+    # APK : jamais gardé en cache (une nouvelle version doit être servie tout de suite)
+    cache = "no-store" if nom.endswith(".apk") else "public, max-age=86400"
+    return FileResponse(ICI / nom, media_type=FICHIERS[nom], headers={"Cache-Control": cache})
 
 
 if __name__ == "__main__":

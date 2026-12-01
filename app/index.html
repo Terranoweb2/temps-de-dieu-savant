@@ -59,7 +59,8 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
 /* ---------- structure ---------- */
-.app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100vh;height:100dvh}
+.app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100vh;height:calc(var(--vh,1vh)*100)}
+@supports (height:100dvh){.app{height:100dvh}}
 .app.ferme{grid-template-columns:0 minmax(0,1fr)}
 
 /* barre latérale */
@@ -245,7 +246,7 @@ dialog#fenCompte[open]{animation:entree .3s var(--courbe)}
 #etatVocal{font:500 18px/24px var(--ui)}
 .echange{display:grid;gap:12px;width:100%;min-height:120px}
 #vousVocal{color:var(--second);font-size:15px;line-height:22px;min-height:22px}
-#texteVocal{font:19px/1.6 var(--page);color:var(--encre);max-height:36vh;overflow:auto}
+#texteVocal{font:19px/1.6 var(--page);color:var(--encre);max-height:36vh;overflow:auto;text-align:left}
 .aide-vocal{color:var(--muet);font-size:13px;line-height:20px;margin:0}
 .boutons-vocal{display:flex;gap:12px;padding-bottom:8px}
 
@@ -261,7 +262,10 @@ dialog#fenCompte[open]{animation:entree .3s var(--courbe)}
   .app.mobile-ouvert #principal::after{content:"";position:fixed;inset:0;background:rgba(20,16,12,.32);z-index:24}
   .barre{padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));height:auto;min-height:52px;border-bottom-color:var(--trait);background:var(--fond)}
   .icone{width:44px;height:44px}
-  .barre .bouton{height:36px;padding:0 12px}
+  .barre .bouton{height:32px;padding:0 10px;font-size:13px}
+  #titreConv{font-size:13px}
+  .vocal-centre{gap:16px}
+  .echange{min-height:96px}
   .colonne{padding:4px calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left))}
   .saisie{padding:4px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:var(--fond)}
   .boite{border-radius:16px;padding:4px 4px 4px 12px}
@@ -290,8 +294,13 @@ dialog#fenCompte[open]{animation:entree .3s var(--courbe)}
   #texteVocal{font-size:17px;max-height:32vh}
   .toast{bottom:calc(96px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);text-align:center}
 }
+@media (max-width:360px){.boutons-vocal .bouton svg{display:none}}
 @media (max-width:420px){
   .quota{display:none}
+  .boutons-vocal{width:100%}.boutons-vocal .bouton{flex:1;padding:0 12px;white-space:nowrap;font-size:14px;gap:6px}
+  .boutons-vocal .bouton svg{width:16px;height:16px}
+  .fen{padding:20px 16px}
+  .avantages{gap:4px}
   .accueil h1{font-size:24px}
   .note{display:none}
 }
@@ -432,6 +441,7 @@ $("#choixVoix").onchange=e=>{prefs.voix=e.target.value;sauverPrefs()};
 
 /* barre latérale */
 const estMobile=()=>matchMedia("(max-width:860px)").matches;
+const majVh=()=>document.documentElement.style.setProperty('--vh',(window.innerHeight*0.01)+'px');majVh();addEventListener('resize',majVh);
 if(matchMedia("(max-width:520px)").matches)$("#q").placeholder="Ta question";
 $("#basculeCote").onclick=()=>{if(estMobile())$("#app").classList.toggle("mobile-ouvert");else $("#app").classList.toggle("ferme")};
 document.addEventListener("click",e=>{if(estMobile()&&$("#app").classList.contains("mobile-ouvert")&&!e.target.closest("#cote,#basculeCote"))$("#app").classList.remove("mobile-ouvert")});
@@ -526,7 +536,6 @@ function afficher(){
       <div class="ar" lang="ar">وقت الله</div>
       <h1>Pose ta question, je te réponds avec les textes</h1>
       <p class="chapeau">Coran, hadiths avec leur degré, sîra et histoire. Chaque citation est vérifiée mot pour mot avant de s'afficher, et tu peux lire chaque source en entier.</p>
-      <p class="credit">${ICONES.sceau}Conçu par le Dr TOH Jean Georges Glacia avec VOIE TV</p>
       <div class="idees">${IDEES.map(([t,q])=>`<button class="idee" data-q="${esc(q)}">${esc(t)}<span>${esc(q)}</span></button>`).join("")}</div>
       ${compte.connecte?"":`<p class="offre">5 questions gratuites, puis un compte gratuit pour continuer</p>`}
     </div>`;

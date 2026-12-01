@@ -1,5 +1,7 @@
 # Temps de DIEU Savant
 
+[![Site](https://img.shields.io/badge/Site-tempsdedieu.org-a9431c)](https://tempsdedieu.org) [![Modèle](https://img.shields.io/badge/Mod%C3%A8le-Hugging%20Face-ffb000)](https://huggingface.co/Voietv/Temps-de-DIEU-Savant-9B) [![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github)](https://github.com/Terranoweb2/temps-de-dieu-savant)
+
 Assistant de savoir islamique sunnite, en français, conçu par le **Dr TOH Jean Georges Glacia** avec **VOIE TV**.
 En service sur **[tempsdedieu.org](https://tempsdedieu.org)** · modèle sur **[Hugging Face](https://huggingface.co/Voietv/Temps-de-DIEU-Savant-9B)**.
 

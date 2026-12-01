@@ -644,7 +644,8 @@ def lire(l: Lecture):
 
 @app.get("/")
 def index():
-    return FileResponse(ICI / "index.html")
+    # toujours revérifiée : une mise à jour de l'interface doit arriver tout de suite chez les visiteurs
+    return FileResponse(ICI / "index.html", headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 FICHIERS = {"manifest.webmanifest": "application/manifest+json", "icone.svg": "image/svg+xml",

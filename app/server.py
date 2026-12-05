@@ -652,7 +652,8 @@ FICHIERS = {"manifest.webmanifest": "application/manifest+json", "icone.svg": "i
             "icone-180.png": "image/png", "icone-192.png": "image/png", "icone-512.png": "image/png",
             "icone-48.png": "image/png", "logo-240.webp": "image/webp", "logo-officiel.png": "image/png",
             "temps-de-dieu.apk": "application/vnd.android.package-archive",
-            "temps-de-dieu-1.0.1.apk": "application/vnd.android.package-archive"}
+            "temps-de-dieu-1.0.1.apk": "application/vnd.android.package-archive",
+            "temps-de-dieu-1.0.2.apk": "application/vnd.android.package-archive"}
 
 
 @app.get("/{nom}")

@@ -34,7 +34,7 @@ Le mode vocal (`/api/vocal`) est pensé comme un échange entre deux personnes :
 
 ## Application Android
 
-**Télécharger l'APK : [dernière version sur GitHub](https://github.com/Terranoweb2/temps-de-dieu-savant/releases/latest)** ou [tempsdedieu.org/temps-de-dieu-1.0.1.apk](https://tempsdedieu.org/temps-de-dieu-1.0.1.apk) (Android 7 et plus récent).
+**Télécharger l'APK : [dernière version sur GitHub](https://github.com/Terranoweb2/temps-de-dieu-savant/releases/latest)** ou [tempsdedieu.org/temps-de-dieu-1.0.2.apk](https://tempsdedieu.org/temps-de-dieu-1.0.2.apk) (Android 7 et plus récent).
 
 Le dossier `android/` contient une application native légère qui ouvre tempsdedieu.org en plein écran :
 micro autorisé pour la conversation vocale, session du compte conservée, bouton retour qui ferme d'abord les panneaux ouverts,

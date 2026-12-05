@@ -486,9 +486,22 @@ async function majCompte(){
   }
   if(!conv())afficher();   // l'accueil reflète l'état du compte (offre gratuite masquée une fois connecté)
 }
-// application Android : enregistre tout de suite le cookie de session sur le téléphone
-const enregistrerSession=()=>{try{window.TempsDeDieuApp?.enregistrer()}catch{}};
-async function deconnexion(){await fetch("/api/compte/deconnexion",{method:"POST"}).catch(()=>{});enregistrerSession();await majCompte();toast("Tu es déconnecté")}
+// application Android : enregistre tout de suite le cookie de session sur le téléphone.
+// 1.0.2 et suivantes : objet postMessage injecté par l'application ; 1.0.1 : ancienne méthode enregistrer().
+// Dans un navigateur, TempsDeDieuApp n'existe pas et rien ne se passe.
+const enregistrerSession=()=>{try{const a=window.TempsDeDieuApp;if(!a)return;
+  if(typeof a.postMessage==="function")a.postMessage("enregistrer-session");else if(typeof a.enregistrer==="function")a.enregistrer()}catch{}};
+async function deconnexion(){
+  const b=$("#deconnexion");if(b){if(b.disabled)return;b.disabled=true;b.textContent="Déconnexion…"}
+  let ok=false;
+  try{ok=(await fetch("/api/compte/deconnexion",{method:"POST",credentials:"same-origin"})).ok}catch{}
+  if(ok){enregistrerSession();await majCompte();ok=!compte.connecte}   // le serveur doit confirmer : plus de session
+  if(!ok){   // hors ligne, erreur du serveur ou session toujours ouverte : on laisse réessayer
+    const r=$("#deconnexion");if(r){r.disabled=false;r.textContent="Réessayer la déconnexion"}
+    toast("La déconnexion n'a pas abouti. Vérifie ta connexion puis réessaie");return;
+  }
+  toast("Tu es déconnecté")
+}
 let modeFen="inscription";
 function ouvrirCompte(mode="inscription",motif=""){
   modeFen=mode;const ins=mode==="inscription";

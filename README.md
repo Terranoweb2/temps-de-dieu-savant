@@ -43,8 +43,14 @@ liens vers les sources externes ouverts dans le navigateur, écran « Pas de con
 Construction sans Gradle (outils du SDK Android : aapt2, d8, apksigner) :
 
 ```bash
-cd android && ./construire.sh 1 1.0.0   # demande une clé de signature dans $TDD_CLE_ANDROID
+cd android && ./construire.sh 3 1.0.2            # demande une clé de signature dans $TDD_CLE_ANDROID
+cd android && TDD_TEST=1 ./construire.sh 3 1.0.2 # version de test inspectable (débogage WebView), jamais à distribuer
 ```
+
+Le script télécharge androidx.webkit 1.11.0 et androidx.annotation 1.2.0 depuis Google Maven (versions et empreintes
+SHA-256 épinglées, licence Apache 2.0) : ils servent au pont `WebViewCompat.addWebMessageListener`, limité à l'origine
+`https://tempsdedieu.org` et au cadre principal. Sur une WebView trop ancienne, la session est enregistrée par l'application
+seule (toutes les 15 s, à la mise en arrière-plan et après chaque requête de compte).
 
 ## Comptes
 

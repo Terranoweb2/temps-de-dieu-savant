@@ -12,3 +12,5 @@ output/
 *.pyc
 __pycache__/
 *.safetensors
+android/libs/
+*.idsig
